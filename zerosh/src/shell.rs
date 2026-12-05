@@ -8,7 +8,7 @@ use nix::{
         signal::{killpg, signal, SigHandler, Signal},
         wait::{waitpid, WaitPidFlag, WaitStatus},
     },
-    unistd::{close, dup2, execvp, fork, getpgid, getpid, pipe, setpgid, ForkResult, Pid},
+    unistd::{close, dup2_stderr, dup2_stdin, dup2_stdout, execvp, fork, getpgid, getpid, pipe, setpgid, ForkResult, Pid},
 };
 use rustyline::{error::ReadlineError, DefaultEditor};
 use signal_hook::{consts::*, iterator::Signals};
@@ -559,12 +559,8 @@ fn do_pipeline(cmds: &mut model::Pipeline, pids: &mut HashMap<Pid, ProcInfo>) {
                     )
                 })
                 .unwrap();
-                syscall(|| {
-                    close(libc::STDOUT_FILENO).unwrap();
-                    dup2(fd, libc::STDOUT_FILENO).unwrap();
-                    close(fd)
-                })
-                .unwrap();
+                // dup2 は複製先を自動で閉じる。fd はスコープを抜けるときに閉じられる
+                syscall(|| dup2_stdout(&fd)).unwrap();
             }
             Some(model::Redirection::Both(ref out)) => {
                 let fd = syscall(move || {
@@ -575,14 +571,9 @@ fn do_pipeline(cmds: &mut model::Pipeline, pids: &mut HashMap<Pid, ProcInfo>) {
                     )
                 })
                 .unwrap();
-                syscall(|| {
-                    close(libc::STDOUT_FILENO).unwrap();
-                    close(libc::STDERR_FILENO).unwrap();
-                    dup2(fd, libc::STDOUT_FILENO).unwrap();
-                    dup2(fd, libc::STDERR_FILENO).unwrap();
-                    close(fd)
-                })
-                .unwrap();
+                // dup2 は複製先を自動で閉じる。fd はスコープを抜けるときに閉じられる
+                syscall(|| dup2_stdout(&fd)).unwrap();
+                syscall(|| dup2_stderr(&fd)).unwrap();
             }
             Some(model::Redirection::Append(ref out)) => {
                 let fd = syscall(move || {
@@ -593,12 +584,8 @@ fn do_pipeline(cmds: &mut model::Pipeline, pids: &mut HashMap<Pid, ProcInfo>) {
                     )
                 })
                 .unwrap();
-                syscall(|| {
-                    close(libc::STDOUT_FILENO).unwrap();
-                    dup2(fd, libc::STDOUT_FILENO).unwrap();
-                    close(fd)
-                })
-                .unwrap();
+                // dup2 は複製先を自動で閉じる。fd はスコープを抜けるときに閉じられる
+                syscall(|| dup2_stdout(&fd)).unwrap();
             }
             None => {}
         }
@@ -636,7 +623,7 @@ fn do_pipeline(cmds: &mut model::Pipeline, pids: &mut HashMap<Pid, ProcInfo>) {
                     // 子プロセスならパイプを stdout に dup2 して再帰
                     syscall(|| {
                         close(p.0.as_raw_fd()).unwrap();
-                        dup2(p.1.as_raw_fd(), libc::STDOUT_FILENO).unwrap();
+                        dup2_stdout(&p.1).unwrap();
                         close(p.1.as_raw_fd())
                     })
                     .unwrap();
@@ -650,7 +637,7 @@ fn do_pipeline(cmds: &mut model::Pipeline, pids: &mut HashMap<Pid, ProcInfo>) {
                     // 親プロセスならパイプを stdin に dup2 して最後のコマンドを execvp
                     syscall(|| {
                         close(p.1.as_raw_fd()).unwrap();
-                        dup2(p.0.as_raw_fd(), libc::STDIN_FILENO).unwrap();
+                        dup2_stdin(&p.0).unwrap();
                         close(p.0.as_raw_fd())
                     })
                     .unwrap();
@@ -681,8 +668,8 @@ fn do_pipeline(cmds: &mut model::Pipeline, pids: &mut HashMap<Pid, ProcInfo>) {
                     // 子プロセスならパイプを stdout と stderr に dup2 して再帰
                     syscall(|| {
                         close(p.0.as_raw_fd()).unwrap();
-                        dup2(p.1.as_raw_fd(), libc::STDOUT_FILENO).unwrap();
-                        dup2(p.1.as_raw_fd(), libc::STDERR_FILENO).unwrap();
+                        dup2_stdout(&p.1).unwrap();
+                        dup2_stderr(&p.1).unwrap();
                         close(p.1.as_raw_fd())
                     })
                     .unwrap();
@@ -696,7 +683,7 @@ fn do_pipeline(cmds: &mut model::Pipeline, pids: &mut HashMap<Pid, ProcInfo>) {
                     // 親プロセスならパイプを stdin に dup2 して最後のコマンドを execvp
                     syscall(|| {
                         close(p.1.as_raw_fd()).unwrap();
-                        dup2(p.0.as_raw_fd(), libc::STDIN_FILENO).unwrap();
+                        dup2_stdin(&p.0).unwrap();
                         close(p.0.as_raw_fd())
                     })
                     .unwrap();

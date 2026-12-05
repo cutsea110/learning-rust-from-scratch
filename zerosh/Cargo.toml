@@ -9,11 +9,11 @@ edition.workspace = true
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-dirs = "5.0.1"
-env_logger = "0.11.11"
+dirs = "7.0.0"
+env_logger = "0.11.12"
 log = "0.4.35"
-nix = { version = "0.29", features = ["fs", "process", "signal"] }
-rustyline = "14.0"
-signal-hook = "0.3.18"
+nix = { version = "0.32", features = ["fs", "process", "signal"] }
+rustyline = "19.0"
+signal-hook = "0.4.6"
 
 parser-combinator = { path = "../parser-combinator", version = "0.1.0" }

@@ -2,7 +2,7 @@
 //! 参考: https://www.haya-programming.com/entry/2018/11/08/185349
 use nix::{
     sys::wait::{waitpid, WaitPidFlag},
-    unistd::{close, dup2, execvp, fork, pipe, ForkResult, Pid},
+    unistd::{close, dup2_stdin, dup2_stdout, execvp, fork, pipe, ForkResult, Pid},
 };
 use std::{ffi::CString, os::fd::AsRawFd};
 
@@ -41,7 +41,7 @@ fn dopipes(cmds: Vec<&Vec<&str>>) {
                 // 子プロセスならパイプを stdout に dup2 して再帰
                 syscall(|| {
                     close(p.0.as_raw_fd()).unwrap();
-                    dup2(p.1.as_raw_fd(), 1).unwrap();
+                    dup2_stdout(&p.1).unwrap();
                     close(p.1.as_raw_fd())
                 })
                 .unwrap();
@@ -53,7 +53,7 @@ fn dopipes(cmds: Vec<&Vec<&str>>) {
                 // 端のコマンドを execvp
                 syscall(|| {
                     close(p.1.as_raw_fd()).unwrap();
-                    dup2(p.0.as_raw_fd(), 0).unwrap();
+                    dup2_stdin(&p.0).unwrap();
                     close(p.0.as_raw_fd())
                 })
                 .unwrap();
